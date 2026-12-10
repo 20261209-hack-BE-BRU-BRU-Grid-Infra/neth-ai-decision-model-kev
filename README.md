@@ -6,6 +6,8 @@ This service runs Kev‑0.8B against public grid-procurement evidence. It classi
 
 The Docker build uses the repository as its context. It installs the pinned CPU runtime and includes the Kev adapter and its Qwen base weights. The build needs network access to the listed dependency registries and model repositories. The running classifier loads the weights offline. Configure private ingress only.
 
+For Apple silicon, use the prebuilt Azure image. [English](https://github.com/20261209-hack-BE-BRU-BRU-Grid-Infra/project-knowledge-graph/blob/main/delivery/kev-local/kev-local-en.md) · [Español](https://github.com/20261209-hack-BE-BRU-BRU-Grid-Infra/project-knowledge-graph/blob/main/delivery/kev-local/kev-local-es.md).
+
 ```sh
 docker build -t neth-kev:dev .
 docker run --rm --env-file .env.example -p 127.0.0.1:8080:8080 neth-kev:dev
