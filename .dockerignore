@@ -1,0 +1,14 @@
+**
+!.dockerignore
+!Dockerfile
+!pyproject.toml
+!uv.lock
+!build/
+!build/**
+!src/
+!src/*.py
+!tests/
+!tests/*.py
+!licenses/
+!licenses/**
+!README.md

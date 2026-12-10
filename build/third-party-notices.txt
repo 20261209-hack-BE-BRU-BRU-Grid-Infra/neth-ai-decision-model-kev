@@ -1,0 +1,14 @@
+Kev CPU inference components
+Copyright Jared Palmer and Kev contributors. Apache License 2.0.
+Source revision 799b730ac52de0933323fadb5174f7e639e52242, https://github.com/jaredpalmer/kev
+Unmodified modules and their original license are installed in /opt/kev.
+
+Kev-0.8B adapter and decision head
+Published by Jared Palmer under Apache License 2.0.
+Model revision bf75a6a8848ea6960ff2ed108d9ed44c2941174f, https://huggingface.co/jaredpalmer/kev-0.8b
+The upstream model card and provenance accompany the cached snapshot.
+
+Qwen3.5-0.8B-Base
+Published by the Qwen team under Apache License 2.0.
+Model revision dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68, https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
+The base model license and card are installed under /opt/kev/licenses.
