@@ -5,7 +5,7 @@ description = "Private market evidence classification with Kev"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi==0.141.1",
-    "huggingface-hub==1.32.0",
+    "huggingface-hub==2.6.0",
     "peft==0.21.0",
     "torch==2.13.0+cpu",
     "transformers==5.17.0",
