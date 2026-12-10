@@ -15,16 +15,16 @@ jobs:
   dependencies:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    env:
+      TOOL_REV: ${{ github.event.pull_request.base.sha || github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
           persist-credentials: false
       - name: Extract package versions from the production wheel lock
-        env:
-          PARSER_REV: ${{ github.event.pull_request.base.sha || github.sha }}
         run: |
-          git show "${PARSER_REV}:build/audit_requirements.py" > "$RUNNER_TEMP/kev-audit-requirements.py"
+          git show "${TOOL_REV}:build/audit_requirements.py" > "$RUNNER_TEMP/kev-audit-requirements.py"
           python3 -I "$RUNNER_TEMP/kev-audit-requirements.py" build/requirements.lock > "$RUNNER_TEMP/kev-requirements.txt"
           python3 -I - "$RUNNER_TEMP/kev-requirements.txt" <<'PY'
           import sys
@@ -38,6 +38,23 @@ jobs:
               if public_pin not in pins:
                   raise SystemExit(f"Regenerate build/requirements.lock for {entry!r}.")
           PY
+      - name: Audit the wheel lock with PyPA pip-audit
+        shell: bash
+        run: |
+          git show "${TOOL_REV}:build/pip-audit-requirements.txt" > "$RUNNER_TEMP/kev-auditor.txt"
+          chmod 0644 "$RUNNER_TEMP/kev-auditor.txt" "$RUNNER_TEMP/kev-requirements.txt"
+          git show "${TOOL_REV}:Dockerfile" | docker build --target python --tag neth-kev-audit-python -
+          docker run --rm --cap-drop=ALL --security-opt=no-new-privileges --read-only \
+            --user 65532:65532 --tmpfs /tmp:exec,mode=1777 -e HOME=/tmp \
+            --mount "type=bind,src=$RUNNER_TEMP/kev-auditor.txt,dst=/audit/tool.txt,readonly" \
+            --mount "type=bind,src=$RUNNER_TEMP/kev-requirements.txt,dst=/audit/requirements.txt,readonly" \
+            neth-kev-audit-python sh -ec '
+              python3 -I -m venv /tmp/auditor
+              /tmp/auditor/bin/python -I -m pip --isolated install --disable-pip-version-check --no-cache-dir \
+                --require-hashes --only-binary=:all: --no-deps -r /audit/tool.txt
+              /tmp/auditor/bin/python -I -m pip_audit --strict --disable-pip --no-deps --progress-spinner off \
+                -r /audit/requirements.txt
+            '
       - name: Check pinned Python packages against OSV
         shell: bash
         run: |
@@ -46,7 +63,7 @@ jobs:
           docker run --rm --cap-drop=ALL --security-opt=no-new-privileges --read-only \
             --tmpfs /tmp -e HOME=/tmp -e XDG_CACHE_HOME=/tmp/cache \
             --mount "type=bind,src=$RUNNER_TEMP/kev-requirements.txt,dst=/audit/requirements.txt,readonly" \
-            "$image" scan source --lockfile=/audit/requirements.txt
+            "$image" scan source --no-resolve --lockfile=/audit/requirements.txt
 
   history:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
