@@ -1,0 +1,67 @@
+name: Audit dependencies and Git history
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '37 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Extract package versions from the production wheel lock
+        env:
+          PARSER_REV: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          git show "${PARSER_REV}:build/audit_requirements.py" > "$RUNNER_TEMP/kev-audit-requirements.py"
+          python3 -I "$RUNNER_TEMP/kev-audit-requirements.py" build/requirements.lock > "$RUNNER_TEMP/kev-requirements.txt"
+          python3 -I - "$RUNNER_TEMP/kev-requirements.txt" <<'PY'
+          import sys
+          import tomllib
+          from pathlib import Path
+
+          pins = set(Path(sys.argv[1]).read_text().splitlines())
+          direct = tomllib.loads(Path("pyproject.toml").read_text())["project"]["dependencies"]
+          for entry in direct:
+              public_pin = entry.removesuffix("+cpu") if entry.startswith("torch==") else entry
+              if public_pin not in pins:
+                  raise SystemExit(f"Regenerate build/requirements.lock for {entry!r}.")
+          PY
+      - name: Check pinned Python packages against OSV
+        shell: bash
+        run: |
+          image=$(awk '$1 == "FROM" && $3 == "AS" && $4 == "scanner" {print $2}' Dockerfile)
+          [[ "$image" =~ ^ghcr\.io/google/osv-scanner(:v[0-9.]+)?@sha256:[a-f0-9]{64}$ ]]
+          docker run --rm --cap-drop=ALL --security-opt=no-new-privileges --read-only \
+            --tmpfs /tmp -e HOME=/tmp -e XDG_CACHE_HOME=/tmp/cache \
+            --mount "type=bind,src=$RUNNER_TEMP/kev-requirements.txt,dst=/audit/requirements.txt,readonly" \
+            "$image" scan source --lockfile=/audit/requirements.txt
+
+  history:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan all fetched Git refs
+        run: |
+          docker run --rm --network=none --cap-drop=ALL --security-opt=no-new-privileges --read-only \
+            --tmpfs /tmp -e HOME=/tmp --workdir /repo \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/.git,dst=/repo/.git,readonly" \
+            ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git --log-opts=--all --redact=100 --no-banner --no-color /repo
