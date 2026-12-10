@@ -6,7 +6,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi==0.141.1",
     "huggingface-hub==1.32.0",
-    "peft==0.21.0",
+    "peft==0.22.0",
     "torch==2.13.0+cpu",
     "transformers==5.17.0",
     "uvicorn==0.53.0",
