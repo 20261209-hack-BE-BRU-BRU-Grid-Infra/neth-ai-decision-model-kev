@@ -1,3 +1,5 @@
+FROM ghcr.io/google/osv-scanner@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde AS scanner
+
 FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS python
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates python3 python3-venv libgomp1 && rm -rf /var/lib/apt/lists/*
@@ -10,6 +12,10 @@ WORKDIR /build
 RUN python3 -m venv /opt/venv && python -m pip install --no-deps --no-cache-dir \
     'uv @ https://files.pythonhosted.org/packages/fa/b1/e01d6b8b1941530c1cac5553cbcfd3d28715afb18438032b7fe6a87f8dda/uv-0.13.14-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl#sha256=85c4e2d5f0523ada5960ac12795462083e0b5a28a32498637563704d7bff4632'
 COPY build/requirements.lock .
+COPY build/audit_requirements.py .
+COPY --from=scanner /osv-scanner /usr/local/bin/osv-scanner
+RUN python audit_requirements.py requirements.lock > requirements.txt && \
+    osv-scanner scan source --lockfile=/build/requirements.txt
 RUN uv pip sync --python /opt/venv/bin/python --no-cache --only-binary :all: --require-hashes requirements.lock
 COPY build/assets.py .
 RUN python assets.py && chmod -R a+rX /opt/kev /opt/model-cache
