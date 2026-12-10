@@ -1,6 +1,6 @@
 FROM ghcr.io/google/osv-scanner@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde AS scanner
 
-FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS python
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS python
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates python3 python3-venv libgomp1 && rm -rf /var/lib/apt/lists/*
 ENV PATH="/opt/venv/bin:${PATH}" HF_HOME=/opt/model-cache PYTHONPATH=/opt/kev \
